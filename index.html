@@ -84,6 +84,7 @@
       border-radius: 8px;
       font-size: 0.95rem;
       text-transform: uppercase;
+      background: #fff;
     }
     input:focus, select:focus {
       outline: none;
@@ -91,9 +92,14 @@
       box-shadow: 0 0 0 3px rgba(30, 67, 117, 0.12);
     }
 
+    .custom-input-mt {
+      margin-top: 8px;
+      display: none;
+    }
+
     .row-2 {
       display: grid;
-      grid-template-columns: 1.4fr 1fr;
+      grid-template-columns: 1.3fr 1fr;
       gap: 10px;
     }
 
@@ -159,7 +165,6 @@
       font-weight: 600;
     }
 
-    /* Hasil & Tombol WA */
     #resultBox {
       display: none;
       padding: 20px;
@@ -237,14 +242,16 @@
         </div>
         <div class="field" id="fieldPanjang">
           <label>Panjang Mobil</label>
-          <select id="panjang">
+          <select id="panjangSelect" onchange="toggleCustomPanjang()">
             <option value="6M">6M</option>
             <option value="4M">4M</option>
             <option value="9M">9M</option>
             <option value="12M">12M</option>
             <option value="TRONTON">TRONTON</option>
             <option value="CONTAINER">CONTAINER</option>
+            <option value="CUSTOM">KETIK MANUAL...</option>
           </select>
+          <input type="text" id="panjangCustom" class="custom-input-mt" placeholder="KETIK PANJANG / TIPE" />
         </div>
       </div>
 
@@ -263,8 +270,7 @@
         <label>Keterangan KB</label>
         <select id="kb">
           <option value="KBKB">KBKB</option>
-          <option value="KB">KB</option>
-          <option value="NON KB">NON KB</option>
+          <option value="NON KBKB">NON KBKB</option>
         </select>
       </div>
 
@@ -309,7 +315,6 @@
   let currentJenis = 'Loading';
   let finalWaText = '';
 
-  // Set default tanggal hari ini
   document.getElementById('tanggalInput').valueAsDate = new Date();
 
   function setJenis(jenis, btn) {
@@ -324,6 +329,29 @@
     document.getElementById('fieldKb').style.display = isLoading ? 'block' : 'none';
   }
 
+  function toggleCustomPanjang() {
+    const selectVal = document.getElementById('panjangSelect').value;
+    const customInput = document.getElementById('panjangCustom');
+    if (selectVal === 'CUSTOM') {
+      customInput.style.display = 'block';
+      customInput.required = true;
+      customInput.focus();
+    } else {
+      customInput.style.display = 'none';
+      customInput.required = false;
+      customInput.value = '';
+    }
+  }
+
+  function getPanjangValue() {
+    if (currentJenis !== 'Loading') return '-';
+    const selectVal = document.getElementById('panjangSelect').value;
+    if (selectVal === 'CUSTOM') {
+      return document.getElementById('panjangCustom').value.trim().toUpperCase();
+    }
+    return selectVal;
+  }
+
   document.getElementById('files').addEventListener('change', function(e) {
     const count = e.target.files.length;
     document.getElementById('fileList').innerText = count > 0
@@ -332,7 +360,7 @@
   });
 
   function formatTanggalDot(isoDate) {
-    return isoDate.replace(/-/g, '.'); // YYYY-MM-DD -> YYYY.MM.DD
+    return isoDate.replace(/-/g, '.');
   }
 
   function fileToBase64(file) {
@@ -350,6 +378,11 @@
     const files = document.getElementById('files').files;
     if (files.length === 0) return alert('Pilih minimal 1 foto/video/dokumen!');
 
+    const panjangVal = getPanjangValue();
+    if (currentJenis === 'Loading' && !panjangVal) {
+      return alert('Silakan ketik panjang/tipe mobil terlebih dahulu!');
+    }
+
     const btn = document.getElementById('submitBtn');
     const progressWrap = document.getElementById('progressWrap');
     const progressBar = document.getElementById('progressBar');
@@ -364,14 +397,13 @@
       jenis: currentJenis,
       customer: document.getElementById('customer').value.trim().toUpperCase(),
       nopol: document.getElementById('nopol').value.trim().toUpperCase(),
-      panjang: currentJenis === 'Loading' ? document.getElementById('panjang').value : '-',
+      panjang: panjangVal,
       driver: document.getElementById('driver').value.trim().toUpperCase(),
       checker: document.getElementById('checker').value.trim().toUpperCase(),
       kb: currentJenis === 'Loading' ? document.getElementById('kb').value : '-'
     };
 
     try {
-      // Langkah 1: Buat folder di Google Drive
       const initRes = await fetch(APPS_SCRIPT_URL, {
         method: 'POST',
         body: JSON.stringify({ action: 'initFolder', ...payloadBase })
@@ -379,10 +411,9 @@
       const initData = await initRes.json();
       if (initData.status !== 'success') throw new Error(initData.message);
 
-      // Langkah 2: Upload file satu per satu
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        const percent = Math.round(((i) / files.length) * 100);
+        const percent = Math.round((i / files.length) * 100);
         progressBar.style.width = `${percent}%`;
         statusText.innerText = `Mengupload file ${i + 1} dari ${files.length} (${file.name})...`;
 
@@ -404,7 +435,6 @@
       progressBar.style.width = '100%';
       statusText.innerText = 'Menyimpan rekap ke Google Sheets...';
 
-      // Langkah 3: Simpan ke Google Sheets
       await fetch(APPS_SCRIPT_URL, {
         method: 'POST',
         body: JSON.stringify({
@@ -415,7 +445,6 @@
         })
       });
 
-      // Langkah 4: Susun teks WhatsApp sesuai format kamu
       if (currentJenis === 'Loading') {
         finalWaText =
 `${payloadBase.tanggal}
@@ -438,7 +467,6 @@ Dokumentasi: ${initData.folderUrl}`;
       document.getElementById('waPreview').innerText = finalWaText;
       document.getElementById('waShareDirect').href = `https://wa.me/?text=${encodeURIComponent(finalWaText)}`;
 
-      // Otomatis copy teks ke clipboard
       try { await navigator.clipboard.writeText(finalWaText); } catch (_) {}
 
       document.getElementById('formSection').style.display = 'none';
@@ -462,6 +490,8 @@ Dokumentasi: ${initData.folderUrl}`;
   function resetForm() {
     document.getElementById('reportForm').reset();
     document.getElementById('tanggalInput').valueAsDate = new Date();
+    document.getElementById('panjangCustom').style.display = 'none';
+    document.getElementById('panjangCustom').required = false;
     document.getElementById('fileList').innerText = 'Belum ada file dipilih';
     document.getElementById('submitBtn').disabled = false;
     document.getElementById('progressWrap').style.display = 'none';
