@@ -15,6 +15,9 @@
       --border: #cbd5e1;
       --wa-green: #16a34a;
       --wa-hover: #15803d;
+      --warn-bg: #fffbeb;
+      --warn-border: #f59e0b;
+      --warn-text: #92400e;
     }
 
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
@@ -143,9 +146,22 @@
       cursor: not-allowed;
     }
 
+    .warn-banner {
+      display: none;
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-align: center;
+    }
+
     .progress-wrap {
       display: none;
-      margin-top: 16px;
+      margin-top: 12px;
       background: #e2e8f0;
       border-radius: 8px;
       overflow: hidden;
@@ -155,7 +171,7 @@
       height: 100%;
       width: 0%;
       background: var(--navy);
-      transition: width 0.3s;
+      transition: width 0.25s;
     }
     #statusText {
       margin-top: 8px;
@@ -215,7 +231,7 @@
 <div class="container">
   <div class="header">
     <h1>Laporan Loading / Unloading</h1>
-    <p>Upload Dokumentasi & Rekap Harian Warehouse</p>
+    <p>Upload Dokumentasi (Kualitas Asli) & Rekap Harian</p>
   </div>
 
   <div class="form-body" id="formSection">
@@ -278,13 +294,17 @@
         <label>Upload Foto, Video & Dokumen (SJ / DO)</label>
         <label class="file-box" for="files">
           <span>+ Pilih Foto / Video / Dokumen</span>
-          <small>Bisa pilih banyak file sekaligus</small>
+          <small>Dikirim kualitas asli (tanpa kompres) • Bisa pilih banyak file</small>
           <input type="file" id="files" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" required />
         </label>
         <div id="fileList">Belum ada file dipilih</div>
       </div>
 
       <button type="submit" class="btn-submit" id="submitBtn">Upload & Buat Laporan</button>
+
+      <div class="warn-banner" id="warnBanner">
+        JANGAN tutup browser atau pindah aplikasi saat upload berlangsung!
+      </div>
 
       <div class="progress-wrap" id="progressWrap">
         <div class="progress-bar" id="progressBar"></div>
@@ -308,14 +328,22 @@
 </div>
 
 <script>
-  // === GANTI URL INI DENGAN WEB APP URL DARI GOOGLE APPS SCRIPT ===
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyF_sgmRjFo3pJJJziYJvd9lGUyW-sfrjzd9bp08UpWTgfjIV_gdAZn7d8Bn-7wE9Vg/exec';
   const WA_GROUP_LINK = 'https://chat.whatsapp.com/GkrylvMqTTvDpzn10fzqEC';
+  const CONCURRENCY = 5; // Upload 5 file sekaligus tanpa kompres
 
   let currentJenis = 'Loading';
   let finalWaText = '';
+  let isUploading = false;
 
   document.getElementById('tanggalInput').valueAsDate = new Date();
+
+  window.addEventListener('beforeunload', function (e) {
+    if (isUploading) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
 
   function setJenis(jenis, btn) {
     currentJenis = jenis;
@@ -352,10 +380,17 @@
     return selectVal;
   }
 
+  function formatTotalSize(fileList) {
+    let totalBytes = 0;
+    for (let i = 0; i < fileList.length; i++) totalBytes += fileList[i].size;
+    const mb = totalBytes / (1024 * 1024);
+    return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
+  }
+
   document.getElementById('files').addEventListener('change', function(e) {
     const count = e.target.files.length;
     document.getElementById('fileList').innerText = count > 0
-      ? `${count} file siap diupload`
+      ? `${count} file siap diupload (Total asli: ${formatTotalSize(e.target.files)})`
       : 'Belum ada file dipilih';
   });
 
@@ -363,7 +398,7 @@
     return isoDate.replace(/-/g, '.');
   }
 
-  function fileToBase64(file) {
+  function fileToBase64Original(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.readAsDataURL(file);
@@ -372,10 +407,40 @@
     });
   }
 
+  async function uploadSingleFileWithRetry(file, folderId, maxRetries = 3) {
+    const base64Data = await fileToBase64Original(file);
+    let lastError = null;
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'uploadFile',
+            folderId: folderId,
+            fileName: file.name,
+            mimeType: file.type || 'application/octet-stream',
+            base64Data: base64Data
+          })
+        });
+        const data = await res.json();
+        if (data.status !== 'success') throw new Error(data.message || 'Gagal upload file');
+        return data;
+      } catch (err) {
+        lastError = err;
+        if (attempt < maxRetries) {
+          await new Promise(r => setTimeout(r, 1000 * attempt));
+        }
+      }
+    }
+    throw new Error(`File "${file.name}" gagal setelah ${maxRetries}x percobaan: ${lastError.message}`);
+  }
+
   document.getElementById('reportForm').addEventListener('submit', async function(e) {
     e.preventDefault();
 
-    const files = document.getElementById('files').files;
+    const fileInput = document.getElementById('files');
+    const files = Array.from(fileInput.files);
     if (files.length === 0) return alert('Pilih minimal 1 foto/video/dokumen!');
 
     const panjangVal = getPanjangValue();
@@ -384,12 +449,16 @@
     }
 
     const btn = document.getElementById('submitBtn');
+    const warnBanner = document.getElementById('warnBanner');
     const progressWrap = document.getElementById('progressWrap');
     const progressBar = document.getElementById('progressBar');
     const statusText = document.getElementById('statusText');
 
+    isUploading = true;
     btn.disabled = true;
+    warnBanner.style.display = 'block';
     progressWrap.style.display = 'block';
+    progressBar.style.width = '0%';
     statusText.innerText = 'Membuat folder di Google Drive...';
 
     const payloadBase = {
@@ -411,30 +480,29 @@
       const initData = await initRes.json();
       if (initData.status !== 'success') throw new Error(initData.message);
 
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        const percent = Math.round((i / files.length) * 100);
-        progressBar.style.width = `${percent}%`;
-        statusText.innerText = `Mengupload file ${i + 1} dari ${files.length} (${file.name})...`;
+      let completedCount = 0;
+      let nextIndex = 0;
 
-        const base64Data = await fileToBase64(file);
-        const upRes = await fetch(APPS_SCRIPT_URL, {
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'uploadFile',
-            folderId: initData.folderId,
-            fileName: file.name,
-            mimeType: file.type || 'application/octet-stream',
-            base64Data: base64Data
-          })
-        });
-        const upData = await upRes.json();
-        if (upData.status !== 'success') throw new Error(upData.message);
+      async function worker() {
+        while (nextIndex < files.length) {
+          const currentIndex = nextIndex++;
+          const file = files[currentIndex];
+          statusText.innerText = `Mengupload kualitas asli (${completedCount}/${files.length} selesai) — ${file.name}`;
+          await uploadSingleFileWithRetry(file, initData.folderId);
+          completedCount++;
+          const percent = Math.round((completedCount / files.length) * 100);
+          progressBar.style.width = `${percent}%`;
+          statusText.innerText = `Terupload ${completedCount} dari ${files.length} file (${percent}%)`;
+        }
       }
 
-      progressBar.style.width = '100%';
-      statusText.innerText = 'Menyimpan rekap ke Google Sheets...';
+      const workers = [];
+      for (let i = 0; i < Math.min(CONCURRENCY, files.length); i++) {
+        workers.push(worker());
+      }
+      await Promise.all(workers);
 
+      statusText.innerText = 'Menyimpan rekap ke Google Sheets...';
       await fetch(APPS_SCRIPT_URL, {
         method: 'POST',
         body: JSON.stringify({
@@ -469,10 +537,14 @@ Dokumentasi: ${initData.folderUrl}`;
 
       try { await navigator.clipboard.writeText(finalWaText); } catch (_) {}
 
+      isUploading = false;
+      warnBanner.style.display = 'none';
       document.getElementById('formSection').style.display = 'none';
       document.getElementById('resultBox').style.display = 'block';
 
     } catch (err) {
+      isUploading = false;
+      warnBanner.style.display = 'none';
       alert('Terjadi kesalahan: ' + err.message);
       btn.disabled = false;
       statusText.innerText = 'Upload gagal. Silakan coba lagi.';
@@ -488,12 +560,14 @@ Dokumentasi: ${initData.folderUrl}`;
   }
 
   function resetForm() {
+    isUploading = false;
     document.getElementById('reportForm').reset();
     document.getElementById('tanggalInput').valueAsDate = new Date();
     document.getElementById('panjangCustom').style.display = 'none';
     document.getElementById('panjangCustom').required = false;
     document.getElementById('fileList').innerText = 'Belum ada file dipilih';
     document.getElementById('submitBtn').disabled = false;
+    document.getElementById('warnBanner').style.display = 'none';
     document.getElementById('progressWrap').style.display = 'none';
     document.getElementById('progressBar').style.width = '0%';
     document.getElementById('statusText').innerText = '';
