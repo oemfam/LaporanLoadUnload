@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laporan Loading & Unloading - WH Lesso</title>
+  <style>
+    :root {
+      --navy: #0f294a;
+      --navy-light: #1e4375;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --wa-green: #16a34a;
+      --wa-hover: #15803d;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background-color: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+      background: var(--card);
+      border-radius: 14px;
+      box-shadow: 0 4px 20px rgba(15, 41, 74, 0.08);
+      overflow: hidden;
+    }
+
+    .header {
+      background: var(--navy);
+      color: #fff;
+      padding: 20px;
+      text-align: center;
+    }
+    .header h1 { margin: 0; font-size: 1.2rem; letter-spacing: 0.3px; }
+    .header p { margin: 6px 0 0; font-size: 0.85rem; color: #cbd5e1; }
+
+    .form-body { padding: 20px; }
+
+    .tab-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 18px;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 10px;
+    }
+    .tab-btn {
+      border: none;
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      background: transparent;
+      color: var(--muted);
+      transition: 0.2s;
+    }
+    .tab-btn.active {
+      background: var(--navy);
+      color: #fff;
+    }
+
+    .field { margin-bottom: 14px; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--navy);
+    }
+    input[type="text"], input[type="date"], select {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--navy-light);
+      box-shadow: 0 0 0 3px rgba(30, 67, 117, 0.12);
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 10px;
+    }
+
+    .file-box {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      text-align: center;
+      background: #f8fafc;
+      cursor: pointer;
+    }
+    .file-box input { display: none; }
+    .file-box span {
+      display: block;
+      font-weight: 600;
+      color: var(--navy);
+      margin-bottom: 4px;
+    }
+    .file-box small { color: var(--muted); font-size: 0.8rem; }
+    #fileList {
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: var(--navy-light);
+      font-weight: 500;
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 14px;
+      background: var(--navy);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .btn-submit:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    .progress-wrap {
+      display: none;
+      margin-top: 16px;
+      background: #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+      height: 10px;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--navy);
+      transition: width 0.3s;
+    }
+    #statusText {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      text-align: center;
+      color: var(--navy);
+      font-weight: 600;
+    }
+
+    /* Hasil & Tombol WA */
+    #resultBox {
+      display: none;
+      padding: 20px;
+      background: #f8fafc;
+      border-top: 1px solid var(--border);
+    }
+    .preview-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-family: monospace;
+      font-size: 0.9rem;
+      white-space: pre-wrap;
+      margin-bottom: 14px;
+      color: #0f172a;
+    }
+    .btn-wa {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      background: var(--wa-green);
+      color: #fff;
+      text-align: center;
+      text-decoration: none;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin-bottom: 10px;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-wa:hover { background: var(--wa-hover); }
+    .btn-reset {
+      width: 100%;
+      padding: 11px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>Laporan Loading / Unloading</h1>
+    <p>Upload Dokumentasi & Rekap Harian Warehouse</p>
+  </div>
+
+  <div class="form-body" id="formSection">
+    <div class="tab-group">
+      <button type="button" class="tab-btn active" onclick="setJenis('Loading', this)">LOADING (MUAT)</button>
+      <button type="button" class="tab-btn" onclick="setJenis('Unloading', this)">UNLOADING (BONGKAR)</button>
+    </div>
+
+    <form id="reportForm">
+      <div class="field">
+        <label>Tanggal Laporan</label>
+        <input type="date" id="tanggalInput" required />
+      </div>
+
+      <div class="field">
+        <label id="labelCustomer">Nama Customer</label>
+        <input type="text" id="customer" placeholder="CONTOH: PT BERKAT CHANDRA ANUGERAH" required />
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label>Nomor Polisi (Nopol)</label>
+          <input type="text" id="nopol" placeholder="CONTOH: K 9214 QD" required />
+        </div>
+        <div class="field" id="fieldPanjang">
+          <label>Panjang Mobil</label>
+          <select id="panjang">
+            <option value="6M">6M</option>
+            <option value="4M">4M</option>
+            <option value="9M">9M</option>
+            <option value="12M">12M</option>
+            <option value="TRONTON">TRONTON</option>
+            <option value="CONTAINER">CONTAINER</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label>Nama Driver</label>
+          <input type="text" id="driver" placeholder="CONTOH: SHOKIB" required />
+        </div>
+        <div class="field">
+          <label>Checker / Tim Muat</label>
+          <input type="text" id="checker" placeholder="CONTOH: AGUNG" required />
+        </div>
+      </div>
+
+      <div class="field" id="fieldKb">
+        <label>Keterangan KB</label>
+        <select id="kb">
+          <option value="KBKB">KBKB</option>
+          <option value="KB">KB</option>
+          <option value="NON KB">NON KB</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Upload Foto, Video & Dokumen (SJ / DO)</label>
+        <label class="file-box" for="files">
+          <span>+ Pilih Foto / Video / Dokumen</span>
+          <small>Bisa pilih banyak file sekaligus</small>
+          <input type="file" id="files" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" required />
+        </label>
+        <div id="fileList">Belum ada file dipilih</div>
+      </div>
+
+      <button type="submit" class="btn-submit" id="submitBtn">Upload & Buat Laporan</button>
+
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div id="statusText"></div>
+    </form>
+  </div>
+
+  <div id="resultBox">
+    <label>Format Teks Laporan (Otomatis Tersalin):</label>
+    <div class="preview-card" id="waPreview"></div>
+
+    <button type="button" class="btn-wa" onclick="copyAndOpenGroup()">
+      1. Salin Teks & Buka Grup WhatsApp
+    </button>
+    <a id="waShareDirect" class="btn-wa" style="background:#0f294a;" target="_blank">
+      2. Kirim Langsung via Pilih Kontak/Grup WA
+    </a>
+    <button type="button" class="btn-reset" onclick="resetForm()">+ Buat Laporan Baru</button>
+  </div>
+</div>
+
+<script>
+  // === GANTI URL INI DENGAN WEB APP URL DARI GOOGLE APPS SCRIPT ===
+  const APPS_SCRIPT_URL = 'GANTI_DENGAN_WEB_APP_URL_KAMU';
+  const WA_GROUP_LINK = 'https://chat.whatsapp.com/GkrylvMqTTvDpzn10fzqEC';
+
+  let currentJenis = 'Loading';
+  let finalWaText = '';
+
+  // Set default tanggal hari ini
+  document.getElementById('tanggalInput').valueAsDate = new Date();
+
+  function setJenis(jenis, btn) {
+    currentJenis = jenis;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    const isLoading = jenis === 'Loading';
+    document.getElementById('labelCustomer').innerText = isLoading ? 'Nama Customer' : 'Jenis Barang / Unloading';
+    document.getElementById('customer').placeholder = isLoading ? 'CONTOH: PT BERKAT CHANDRA ANUGERAH' : 'CONTOH: FJ65R / PLASTIK BAG';
+    document.getElementById('fieldPanjang').style.display = isLoading ? 'block' : 'none';
+    document.getElementById('fieldKb').style.display = isLoading ? 'block' : 'none';
+  }
+
+  document.getElementById('files').addEventListener('change', function(e) {
+    const count = e.target.files.length;
+    document.getElementById('fileList').innerText = count > 0
+      ? `${count} file siap diupload`
+      : 'Belum ada file dipilih';
+  });
+
+  function formatTanggalDot(isoDate) {
+    return isoDate.replace(/-/g, '.'); // YYYY-MM-DD -> YYYY.MM.DD
+  }
+
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = err => reject(err);
+    });
+  }
+
+  document.getElementById('reportForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const files = document.getElementById('files').files;
+    if (files.length === 0) return alert('Pilih minimal 1 foto/video/dokumen!');
+
+    const btn = document.getElementById('submitBtn');
+    const progressWrap = document.getElementById('progressWrap');
+    const progressBar = document.getElementById('progressBar');
+    const statusText = document.getElementById('statusText');
+
+    btn.disabled = true;
+    progressWrap.style.display = 'block';
+    statusText.innerText = 'Membuat folder di Google Drive...';
+
+    const payloadBase = {
+      tanggal: formatTanggalDot(document.getElementById('tanggalInput').value),
+      jenis: currentJenis,
+      customer: document.getElementById('customer').value.trim().toUpperCase(),
+      nopol: document.getElementById('nopol').value.trim().toUpperCase(),
+      panjang: currentJenis === 'Loading' ? document.getElementById('panjang').value : '-',
+      driver: document.getElementById('driver').value.trim().toUpperCase(),
+      checker: document.getElementById('checker').value.trim().toUpperCase(),
+      kb: currentJenis === 'Loading' ? document.getElementById('kb').value : '-'
+    };
+
+    try {
+      // Langkah 1: Buat folder di Google Drive
+      const initRes = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'initFolder', ...payloadBase })
+      });
+      const initData = await initRes.json();
+      if (initData.status !== 'success') throw new Error(initData.message);
+
+      // Langkah 2: Upload file satu per satu
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const percent = Math.round(((i) / files.length) * 100);
+        progressBar.style.width = `${percent}%`;
+        statusText.innerText = `Mengupload file ${i + 1} dari ${files.length} (${file.name})...`;
+
+        const base64Data = await fileToBase64(file);
+        const upRes = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'uploadFile',
+            folderId: initData.folderId,
+            fileName: file.name,
+            mimeType: file.type || 'application/octet-stream',
+            base64Data: base64Data
+          })
+        });
+        const upData = await upRes.json();
+        if (upData.status !== 'success') throw new Error(upData.message);
+      }
+
+      progressBar.style.width = '100%';
+      statusText.innerText = 'Menyimpan rekap ke Google Sheets...';
+
+      // Langkah 3: Simpan ke Google Sheets
+      await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'saveRecap',
+          ...payloadBase,
+          totalFiles: files.length,
+          folderUrl: initData.folderUrl
+        })
+      });
+
+      // Langkah 4: Susun teks WhatsApp sesuai format kamu
+      if (currentJenis === 'Loading') {
+        finalWaText =
+`${payloadBase.tanggal}
+${payloadBase.customer}
+${payloadBase.nopol} (${payloadBase.panjang})
+${payloadBase.driver}
+${payloadBase.kb}
+
+Dokumentasi: ${initData.folderUrl}`;
+      } else {
+        finalWaText =
+`${payloadBase.tanggal}
+UNLOADING ${payloadBase.customer}
+${payloadBase.nopol}
+${payloadBase.driver}
+
+Dokumentasi: ${initData.folderUrl}`;
+      }
+
+      document.getElementById('waPreview').innerText = finalWaText;
+      document.getElementById('waShareDirect').href = `https://wa.me/?text=${encodeURIComponent(finalWaText)}`;
+
+      // Otomatis copy teks ke clipboard
+      try { await navigator.clipboard.writeText(finalWaText); } catch (_) {}
+
+      document.getElementById('formSection').style.display = 'none';
+      document.getElementById('resultBox').style.display = 'block';
+
+    } catch (err) {
+      alert('Terjadi kesalahan: ' + err.message);
+      btn.disabled = false;
+      statusText.innerText = 'Upload gagal. Silakan coba lagi.';
+    }
+  });
+
+  async function copyAndOpenGroup() {
+    try {
+      await navigator.clipboard.writeText(finalWaText);
+      alert('Teks laporan sudah disalin! Silakan Paste (Tempel) di grup WhatsApp.');
+    } catch (_) {}
+    window.open(WA_GROUP_LINK, '_blank');
+  }
+
+  function resetForm() {
+    document.getElementById('reportForm').reset();
+    document.getElementById('tanggalInput').valueAsDate = new Date();
+    document.getElementById('fileList').innerText = 'Belum ada file dipilih';
+    document.getElementById('submitBtn').disabled = false;
+    document.getElementById('progressWrap').style.display = 'none';
+    document.getElementById('progressBar').style.width = '0%';
+    document.getElementById('statusText').innerText = '';
+    document.getElementById('resultBox').style.display = 'none';
+    document.getElementById('formSection').style.display = 'block';
+  }
+</script>
+
+</body>
+</html>
